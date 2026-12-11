@@ -1,0 +1,119 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: #080d18;
+  color: #e7eef8;
+  font-family: Manrope, ui-sans-serif, system-ui, sans-serif;
+}
+
+.mono {
+  font-family: 'DM Mono', monospace;
+}
+
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(115, 145, 180, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(115, 145, 180, 0.055) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(to bottom, black, transparent 92%);
+}
+
+.glass {
+  background: rgba(15, 24, 39, 0.78);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(148, 163, 184, 0.13);
+}
+
+.glow-orb {
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.16), rgba(59, 130, 246, 0.08) 42%, transparent 70%);
+  filter: blur(8px);
+}
+
+.gradient-text {
+  background: linear-gradient(100deg, #e8fbff 0%, #7dd3fc 45%, #5eead4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.pulse-dot {
+  box-shadow: 0 0 0 5px rgba(94, 234, 212, 0.1), 0 0 18px rgba(94, 234, 212, 0.7);
+}
+
+.node-card {
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  background: linear-gradient(145deg, rgba(21, 37, 57, 0.98), rgba(11, 21, 36, 0.98));
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-width: 150px;
+  max-width: 215px;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.24);
+}
+
+.react-flow__background {
+  background-color: #0b1220 !important;
+}
+
+.react-flow__controls {
+  background: #111c2b !important;
+  border: 1px solid #26364b !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: #111c2b !important;
+  fill: #b8c7d9 !important;
+  border-bottom: 1px solid #26364b !important;
+}
+
+.react-flow__minimap {
+  background: #101827 !important;
+  border: 1px solid #26364b !important;
+  border-radius: 10px;
+  overflow: hidden;
+  width: 132px !important;
+  height: 88px !important;
+}
+
+.react-flow__attribution {
+  background: rgba(11, 18, 32, 0.7) !important;
+  color: #64748b !important;
+  font-size: 9px !important;
+  padding: 2px 6px !important;
+  border-radius: 4px 0 0 0 !important;
+  white-space: nowrap !important;
+  right: 4px !important;
+  bottom: 2px !important;
+}
+
+.react-flow__attribution a {
+  color: #94a3b8 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
