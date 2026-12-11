@@ -140,7 +140,9 @@ def test_worker_api_end_to_end_oauth_tarball_impact_and_ask():
         # OAuth login -> callback -> exchange
         st, hdrs, _ = await api.handle("GET", "https://api.example/api/v1/auth/github/login", {})
         assert st == 302
-        state = parse_qs(urlparse(hdrs["Location"]).query)["state"][0]
+        login_qs = parse_qs(urlparse(hdrs["Location"]).query)
+        assert login_qs["redirect_uri"] == ["https://api.example/api/v1/auth/github/callback"]
+        state = login_qs["state"][0]
 
         st, hdrs, _ = await api.handle(
             "GET",
@@ -246,7 +248,7 @@ def test_neon_http_store_translates_placeholders_and_selects_postgres_backend():
         assert "$10" in calls[1]["payload"]["query"]
         assert "?" not in calls[1]["payload"]["query"]
 
-        api = WorkerAPI(env={"DATABASE_URL": dsn}, fetch_fn=fake_neon_fetch)
+        api = WorkerAPI(env={"DATABASE_URL": f"'{dsn}'"}, fetch_fn=fake_neon_fetch)
         st, _, raw = await api.handle("GET", "https://api.example/health", {})
         assert st == 200
         assert json.loads(raw)["database_backend"] == "neon_postgres"

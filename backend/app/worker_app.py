@@ -43,6 +43,8 @@ def _env_str(env: Any, key: str, default: str = "") -> str:
     if val is None:
         return default
     text = str(val).strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
+        text = text[1:-1].strip()
     return text if text else default
 
 
@@ -89,11 +91,7 @@ class WorkerAPI:
 
         self.github_client_id = _env_str(env, "GITHUB_CLIENT_ID") or None
         self.github_client_secret = _env_str(env, "GITHUB_CLIENT_SECRET") or None
-        self.github_oauth_redirect_uri = _env_str(
-            env,
-            "GITHUB_OAUTH_REDIRECT_URI",
-            "http://localhost:8787/api/v1/auth/github/callback",
-        )
+        self.github_oauth_redirect_uri = _env_str(env, "GITHUB_OAUTH_REDIRECT_URI") or None
         self.auth_secret = (
             _env_str(env, "AUTH_SECRET")
             or _env_str(env, "GITHUB_CLIENT_SECRET")
@@ -162,7 +160,14 @@ class WorkerAPI:
             )
         return user, None
 
-    async def _exchange_github_code(self, code: str) -> dict[str, Any]:
+    def _resolve_oauth_redirect_uri(self, parsed_url: Any) -> str:
+        if self.github_oauth_redirect_uri:
+            return self.github_oauth_redirect_uri
+        if getattr(parsed_url, "scheme", "") and getattr(parsed_url, "netloc", ""):
+            return f"{parsed_url.scheme}://{parsed_url.netloc}/api/v1/auth/github/callback"
+        return "http://localhost:8787/api/v1/auth/github/callback"
+
+    async def _exchange_github_code(self, code: str, redirect_uri: str) -> dict[str, Any]:
         if not self.github_oauth_configured:
             raise ValueError("GitHub OAuth is not configured on the server.")
 
@@ -171,7 +176,7 @@ class WorkerAPI:
                 "client_id": self.github_client_id or "",
                 "client_secret": self.github_client_secret or "",
                 "code": code,
-                "redirect_uri": self.github_oauth_redirect_uri,
+                "redirect_uri": redirect_uri,
             }
         )
         token_resp = await self.fetch_fn(
@@ -407,7 +412,7 @@ class WorkerAPI:
                 authorize_url = build_github_authorize_url_for(
                     client_id=self.github_client_id,
                     client_secret=self.github_client_secret,
-                    redirect_uri=self.github_oauth_redirect_uri,
+                    redirect_uri=self._resolve_oauth_redirect_uri(parsed),
                     auth_secret=self.auth_secret,
                 )
                 return self._redirect_response(authorize_url, origin=origin)
@@ -424,7 +429,7 @@ class WorkerAPI:
             if not code or not state or not verify_oauth_state_with_secret(state, self.auth_secret):
                 return self._redirect_response(f"{frontend_workspace}?auth_error=invalid_oauth_state", origin=origin)
             try:
-                user = await self._exchange_github_code(code)
+                user = await self._exchange_github_code(code, self._resolve_oauth_redirect_uri(parsed))
                 import secrets
 
                 raw_code = secrets.token_urlsafe(24)
