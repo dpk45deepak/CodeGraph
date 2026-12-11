@@ -1,0 +1,28 @@
+name = "codegraph-ai-api"
+main = "worker.py"
+compatibility_date = "2026-12-11"
+compatibility_flags = ["python_workers", "disable_python_external_sdk"]
+
+[vars]
+APP_ENV = "production"
+CORS_ORIGINS = "https://codegraph-ai-one.vercel.app,https://codegraph-ai-deep-45deepaks-projects.vercel.app"
+FRONTEND_URL = "https://codegraph-ai-one.vercel.app"
+LLM_BASE_URL = "https://api.groq.com/openai/v1"
+LLM_MODEL = "llama-3.3-70b-versatile"
+MAX_REPO_FILES = "400"
+MAX_FILE_BYTES = "250000"
+MAX_REPO_BYTES = "15000000"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+# Optional: bind a free-tier Cloudflare D1 database for persistent storage:
+#   npx wrangler d1 create codegraph-db
+# Then uncomment below and paste the returned database_id:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "codegraph-db"
+# database_id = "<your-d1-database-id>"
