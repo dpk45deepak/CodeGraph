@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "codegraph-ai-gateway",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": [],
+  "containers": [
+    {
+      "class_name": "ApiContainer",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "../backend/Dockerfile" } }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "API_CONTAINER", "class_name": "ApiContainer" }] },
+  "exports": { "ApiContainer": { "type": "durable-object", "storage": "sqlite" } },
+  "vars": {
+    "APP_ENV": "production",
+    "CORS_ORIGINS": "https://codegraph-ai-one.vercel.app,https://codegraph-ai-deep-45deepaks-projects.vercel.app",
+    "FRONTEND_URL": "https://codegraph-ai-one.vercel.app",
+    "LLM_BASE_URL": "https://api.groq.com/openai/v1",
+    "LLM_MODEL": "llama-3.3-70b-versatile"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  }
+}
