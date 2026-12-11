@@ -6,7 +6,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from app.services.parsers.indexer import index_tar_gz_bytes
-from app.services.worker_store import MemorySQLiteAsyncStore
+from app.services.worker_store import MemorySQLiteAsyncStore, NeonHTTPGraphStore
 from app.worker_app import WorkerAPI
 
 
@@ -200,5 +200,55 @@ def test_worker_api_end_to_end_oauth_tarball_impact_and_ask():
         )
         assert st == 200
         assert "pkg/auth.py" in {c["file_path"] for c in json.loads(raw)["citations"]}
+
+    asyncio.run(run())
+
+
+def test_neon_http_store_translates_placeholders_and_selects_postgres_backend():
+    async def run() -> None:
+        calls: list[dict[str, Any]] = []
+
+        async def fake_neon_fetch(url: str, method: str = "POST", headers: dict[str, str] | None = None, body: str | None = None):
+            payload = json.loads(body or "{}")
+            calls.append({"url": url, "headers": headers or {}, "payload": payload})
+            sql = payload["query"]
+            if "to_regclass" in sql:
+                return _FakeFetchResponse(200, json_data={"rows": [{"ready": "chat_messages"}]})
+            if sql.startswith("INSERT INTO users"):
+                return _FakeFetchResponse(200, json_data={"rows": [], "rowCount": 1})
+            if sql.startswith("SELECT * FROM users"):
+                return _FakeFetchResponse(
+                    200,
+                    json_data={
+                        "rows": [
+                            {
+                                "id": "usr_1",
+                                "github_id": "42",
+                                "username": "neonuser",
+                                "name": "Neon User",
+                                "email": "n@example.com",
+                                "avatar_url": None,
+                                "github_profile_url": None,
+                                "last_login_at": "2026-12-11T00:00:00+00:00",
+                            }
+                        ]
+                    },
+                )
+            return _FakeFetchResponse(200, json_data={"rows": [], "rowCount": 0})
+
+        dsn = "postgresql://user:pass@ep-test-pooler.aws.neon.tech/neondb?sslmode=require"
+        store = NeonHTTPGraphStore(dsn, fake_neon_fetch)
+        user = await store.upsert_user({"id": "usr_1", "github_id": "42", "username": "neonuser"})
+        assert user["username"] == "neonuser"
+        assert calls[0]["url"] == "https://ep-test-pooler.aws.neon.tech/sql"
+        assert calls[0]["headers"]["Neon-Connection-String"] == dsn
+        assert "$1" in calls[1]["payload"]["query"]
+        assert "$10" in calls[1]["payload"]["query"]
+        assert "?" not in calls[1]["payload"]["query"]
+
+        api = WorkerAPI(env={"DATABASE_URL": dsn}, fetch_fn=fake_neon_fetch)
+        st, _, raw = await api.handle("GET", "https://api.example/health", {})
+        assert st == 200
+        assert json.loads(raw)["database_backend"] == "neon_postgres"
 
     asyncio.run(run())

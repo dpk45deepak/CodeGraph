@@ -9,9 +9,10 @@ CORS_ORIGINS = "https://codegraph-ai-one.vercel.app,https://codegraph-ai-deep-45
 FRONTEND_URL = "https://codegraph-ai-one.vercel.app"
 LLM_BASE_URL = "https://api.groq.com/openai/v1"
 LLM_MODEL = "llama-3.3-70b-versatile"
-MAX_REPO_FILES = "400"
-MAX_FILE_BYTES = "250000"
-MAX_REPO_BYTES = "15000000"
+MAX_REPO_FILES = "1500"
+MAX_FILE_BYTES = "500000"
+MAX_REPO_BYTES = "50000000"
+CLONE_TIMEOUT_SECONDS = "90"
 
 [observability]
 enabled = true
@@ -19,9 +20,11 @@ enabled = true
 [observability.traces]
 enabled = true
 
-# Optional: bind a free-tier Cloudflare D1 database for persistent storage:
+# Required production secrets (set via `wrangler secret put` or Cloudflare Dashboard -> Variables & Secrets):
+#   DATABASE_URL, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_OAUTH_REDIRECT_URI, AUTH_SECRET, GROQ_API_KEY
+#
+# Optional: if DATABASE_URL is omitted, you can bind a free-tier Cloudflare D1 database:
 #   npx wrangler d1 create codegraph-db
-# Then uncomment below and paste the returned database_id:
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "codegraph-db"

@@ -1,5 +1,10 @@
 from typing import Annotated, Any
 
+try:
+    from workers import asgi
+except ImportError:  # Local uvicorn / pytest environments do not install Cloudflare `workers`
+    asgi = None
+
 from fastapi import (
     BackgroundTasks,
     Depends,
@@ -340,3 +345,8 @@ def get_chat_history(repo_id: str, user: CurrentUser) -> dict[str, Any]:
     if not graph:
         raise HTTPException(status_code=404, detail="Repository graph not found")
     return {"messages": store.list_chat_messages(repo_id, user_id=user["id"])}
+
+
+# Optional Cloudflare Workers ASGI adapter (active only inside Workers runtime)
+if asgi is not None:
+    Default = asgi.entrypoint(app)

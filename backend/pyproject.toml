@@ -1,9 +1,23 @@
 [project]
 name = "codegraph-ai-backend"
 version = "0.1.0"
-description = "CodeGraph AI FastAPI backend"
+description = "CodeGraph AI backend (Cloudflare Python Worker + FastAPI server)"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115", "uvicorn[standard]>=0.34", "pydantic-settings>=2.7"]
+# Keep runtime dependencies empty so `pywrangler` deploys the zero-dependency
+# `worker.py` entrypoint cleanly on Cloudflare Workers Free Tier.
+dependencies = []
+
+[project.optional-dependencies]
+server = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.34.0",
+    "pydantic-settings==2.7.1",
+    "httpx==0.28.1",
+    "psycopg2-binary>=2.9.9",
+]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "httpx>=0.28", "workers-py", "workers-runtime-sdk"]
+
+[tool.setuptools]
+packages = ["app"]

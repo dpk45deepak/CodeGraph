@@ -14,3 +14,11 @@ __pycache__/
 
 backend/.env.*
 frontend/.env.*
+.wrangler/
+**/.wrangler/
+python_modules/
+**/python_modules/
+.venv-workers/
+**/.venv-workers/
+pylock.toml
+**/pylock.toml

@@ -24,7 +24,12 @@ from app.services.graph_ops import (
 )
 from app.services.parsers.indexer import index_tar_gz_bytes
 from app.services.security import extract_owner_repo, validate_git_ref, validate_github_url
-from app.services.worker_store import D1GraphStore, MemorySQLiteAsyncStore, _BaseAsyncGraphStore
+from app.services.worker_store import (
+    D1GraphStore,
+    MemorySQLiteAsyncStore,
+    NeonHTTPGraphStore,
+    _BaseAsyncGraphStore,
+)
 
 FetchFn = Callable[..., Awaitable[Any]]
 _ARCHIVE_PREFIX_SHA_RE = re.compile(r"^[^/]+-([0-9a-fA-F]{7,40})(?:/|$)")
@@ -51,7 +56,10 @@ def _env_int(env: Any, key: str, default: int) -> int:
         return default
 
 
-def _get_store_for_env(env: Any) -> _BaseAsyncGraphStore:
+def _get_store_for_env(env: Any, fetch_fn: FetchFn) -> _BaseAsyncGraphStore:
+    db_url = _env_str(env, "DATABASE_URL")
+    if db_url.startswith(("postgres://", "postgresql://")):
+        return NeonHTTPGraphStore(db_url, fetch_fn)
     db = env.get("DB") if isinstance(env, dict) else getattr(env, "DB", None)
     if db is not None:
         return D1GraphStore(db)
@@ -72,7 +80,7 @@ class WorkerAPI:
     ) -> None:
         self.env = env
         self.fetch_fn = fetch_fn
-        self.store = store or _get_store_for_env(env)
+        self.store = store or _get_store_for_env(env, fetch_fn)
 
         self.app_env = _env_str(env, "APP_ENV", "production")
         self.frontend_url = _env_str(env, "FRONTEND_URL", "http://localhost:3000")

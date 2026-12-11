@@ -1,8 +1,13 @@
 import json
+import re
 import sqlite3
+from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import urlparse
 
 from app.services.graph_ops import utc_now_iso
+
+_QMARK_RE = re.compile(r"\?")
 
 SCHEMA_STATEMENTS = [
     """
@@ -530,3 +535,74 @@ class MemorySQLiteAsyncStore(_BaseAsyncGraphStore):
         cur = self._conn.execute(sql, tuple(params or []))
         self._conn.commit()
         return cur.rowcount
+
+
+def _to_pg_placeholders(sql: str) -> str:
+    idx = 0
+
+    def _repl(_: re.Match[str]) -> str:
+        nonlocal idx
+        idx += 1
+        return f"${idx}"
+
+    return _QMARK_RE.sub(_repl, sql)
+
+
+class NeonHTTPGraphStore(_BaseAsyncGraphStore):
+    """Neon PostgreSQL Serverless HTTP (/sql) adapter for Cloudflare Workers."""
+
+    backend_name = "neon_postgres"
+
+    def __init__(self, database_url: str, fetch_fn: Callable[..., Awaitable[Any]]) -> None:
+        self.database_url = database_url.strip()
+        parsed = urlparse(self.database_url)
+        if not parsed.hostname:
+            raise ValueError("Invalid DATABASE_URL: missing Neon hostname.")
+        self.endpoint = f"https://{parsed.hostname}/sql"
+        self.fetch_fn = fetch_fn
+        self._schema_ready = False
+
+    async def _post_sql(self, sql: str, params: list[Any] | None = None) -> dict[str, Any]:
+        pg_sql = _to_pg_placeholders(sql)
+        resp = await self.fetch_fn(
+            self.endpoint,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Neon-Connection-String": self.database_url,
+            },
+            body=json.dumps({"query": pg_sql, "params": params or []}),
+        )
+        if resp.status >= 400:
+            err_text = await resp.text() if hasattr(resp, "text") else f"HTTP {resp.status}"
+            raise RuntimeError(f"Neon SQL request failed ({resp.status}): {err_text[:300]}")
+        data = await resp.json()
+        return dict(data) if not isinstance(data, dict) else data
+
+    async def ensure_schema(self) -> None:
+        if self._schema_ready:
+            return
+        # Fast-path check avoids 10 DDL subrequests on every Worker cold start.
+        check = await self._post_sql("SELECT to_regclass('public.chat_messages') AS ready")
+        rows = check.get("rows") or []
+        if rows and rows[0].get("ready"):
+            self._schema_ready = True
+            return
+
+        for stmt in SCHEMA_STATEMENTS:
+            await self._post_sql(stmt)
+        for table in ("repositories", "analysis_jobs", "graphs", "chat_messages"):
+            await self._post_sql(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS user_id TEXT")
+        self._schema_ready = True
+
+    async def _query_all(self, sql: str, params: list[Any] | None = None) -> list[dict[str, Any]]:
+        data = await self._post_sql(sql, params)
+        return [dict(r) for r in (data.get("rows") or [])]
+
+    async def _query_one(self, sql: str, params: list[Any] | None = None) -> dict[str, Any] | None:
+        rows = await self._query_all(sql, params)
+        return rows[0] if rows else None
+
+    async def _execute(self, sql: str, params: list[Any] | None = None) -> int:
+        data = await self._post_sql(sql, params)
+        return int(data.get("rowCount") or 0)
